@@ -1,0 +1,124 @@
+{
+  "cameras": [
+    {
+      "id": "CAM-02-LIVE",
+      "name": "Colas Plant (CH-2)",
+      "location": "Plant Zone 2",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/2/1",
+      "enabled": false,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    },
+    {
+      "id": "CAM-04-LIVE",
+      "name": "Colas Plant (CH-4)",
+      "location": "Plant Zone 4",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/4/1",
+      "enabled": false,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    },
+    {
+      "id": "CAM-06-LIVE",
+      "name": "Colas Plant (CH-6)",
+      "location": "Plant Zone 6",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/6/1",
+      "enabled": true,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    },
+    {
+      "id": "CAM-07-LIVE",
+      "name": "Colas Plant (CH-7)",
+      "location": "Plant Zone 7",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/7/1",
+      "enabled": false,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    },
+    {
+      "id": "CAM-08-LIVE",
+      "name": "Colas Plant (CH-8)",
+      "location": "Plant Zone 8",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/8/1",
+      "enabled": true,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    },
+    {
+      "id": "CAM-09-LIVE",
+      "name": "Colas Plant (CH-9)",
+      "location": "Plant Zone 9",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/9/1",
+      "enabled": false,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    },
+    {
+      "id": "CAM-10-LIVE",
+      "name": "Colas Plant (CH-10)",
+      "location": "Plant Zone 10",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/10/1",
+      "enabled": true,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    },
+    {
+      "id": "CAM-11-LIVE",
+      "name": "Colas Plant (CH-11)",
+      "location": "Plant Zone 11",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/11/1",
+      "enabled": false,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    },
+    {
+      "id": "CAM-12-LIVE",
+      "name": "Colas Plant (CH-12)",
+      "location": "Plant Zone 12",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/12/1",
+      "enabled": true,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    },
+    {
+      "id": "CAM-13-LIVE",
+      "name": "Colas Plant (CH-13)",
+      "location": "Plant Zone 13",
+      "source": "rtsp://admin:admin%40123@192.168.1.101:554/13/1",
+      "enabled": false,
+      "required_ppe": [
+        "Helmet",
+        "Safety jacket",
+        "Safety shoes"
+      ]
+    }
+  ]
+}

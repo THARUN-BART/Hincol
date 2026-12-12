@@ -16,8 +16,12 @@ import cv2
 import numpy as np
 
 # Default to UDP RTSP transport (can override via RTSP_TRANSPORT=tcp in .env)
-_rtsp_transport = os.getenv("RTSP_TRANSPORT", "udp").strip().lower() or "udp"
-os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = f"rtsp_transport;{_rtsp_transport}|stimeout;10000000"
+_rtsp_transport = os.getenv("RTSP_TRANSPORT", "tcp").strip().lower() or "tcp"
+os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = (
+    f"rtsp_transport;{_rtsp_transport}|fflags;nobuffer|flags;low_delay|max_delay;500000|stimeout;10000000"
+)
+os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
+os.environ.setdefault("OPENCV_FFMPEG_LOGLEVEL", "-8")
 
 from backend import database
 from backend.demo import parse_demo_scene, render_demo_frame, sleep_frame_interval
@@ -115,9 +119,11 @@ class CameraManager:
 
     def start_enabled(self) -> None:
         with self._lock:
-            for cam in self.cameras:
-                if cam.get("enabled"):
-                    self._start_worker(cam)
+            enabled_cams = [cam for cam in self.cameras if cam.get("enabled")]
+            for i, cam in enumerate(enabled_cams):
+                if i > 0:
+                    time.sleep(1.0)
+                self._start_worker(cam)
 
     def stop_all(self) -> None:
         with self._lock:
@@ -413,6 +419,8 @@ class CameraManager:
         frame_count = 0
         consecutive_misses = 0
         reconnect_attempts = 0
+        last_keep = 0.0
+        min_interval = 1.0 / 10.0  # cap RTSP decode/inference at ~10 FPS per camera
         fps_t0 = time.monotonic()
         fps_frames = 0
         last_detections: list[dict[str, Any]] = []
@@ -434,10 +442,8 @@ class CameraManager:
                             stop_ev.wait(4.0)
                             continue
                         if src_type == "stream":
-                            alt_transport = "tcp" if self.rtsp_transport == "udp" else "udp"
-                            rtsp_transport = self.rtsp_transport if (reconnect_attempts % 2 == 0) else alt_transport
                             os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = (
-                                f"rtsp_transport;{rtsp_transport}|stimeout;10000000"
+                                f"rtsp_transport;{self.rtsp_transport}|fflags;nobuffer|max_delay;500000|stimeout;10000000"
                             )
                             cap = cv2.VideoCapture()
                             cap.setExceptionMode(False)
@@ -468,7 +474,21 @@ class CameraManager:
                         stop_ev.wait(5.0)
                         continue
 
-                ok, frame = cap.read()
+                if src_type == "stream":
+                    if not cap.grab():
+                        if consecutive_misses < 20:
+                            consecutive_misses += 1
+                            stop_ev.wait(0.05)
+                            continue
+                        ok, frame = False, None
+                    else:
+                        now_t = time.monotonic()
+                        if frame_count > 0 and (now_t - last_keep) < min_interval:
+                            continue
+                        ok, frame = cap.retrieve()
+                        last_keep = now_t
+                else:
+                    ok, frame = cap.read()
                 if not ok:
                     if src_type == "video_file":
                         # Loop sample/recorded MP4 smoothly
@@ -488,6 +508,9 @@ class CameraManager:
                         continue
                 if frame_count == 0 and src_type == "stream" and frame is not None:
                     print(f"[{cam_id}] First frame received: {frame.shape[1]}x{frame.shape[0]}", flush=True)
+                if src_type == "stream" and frame is not None and frame.shape[1] > 960:
+                    scale = 960.0 / frame.shape[1]
+                    frame = cv2.resize(frame, (960, int(frame.shape[0] * scale)), interpolation=cv2.INTER_AREA)
                 consecutive_misses = 0
                 if src_type == "video_file":
                     sleep_frame_interval(15.0)
@@ -526,7 +549,12 @@ class CameraManager:
                 stop_ev.wait(1.0)
                 continue
 
-            ok, jpg = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
+            preview = frame
+            fh, fw = frame.shape[:2]
+            if fw > 960:
+                scale = 960.0 / fw
+                preview = cv2.resize(frame, (960, int(fh * scale)), interpolation=cv2.INTER_AREA)
+            ok, jpg = cv2.imencode(".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
             if ok:
                 self._publish_frame(cam_id, jpg.tobytes())
 

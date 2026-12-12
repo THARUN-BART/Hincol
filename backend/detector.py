@@ -21,6 +21,7 @@ from backend.demo import annotate_detections, detect_demo_uploaded_frame  # noqa
 VIOLATION_CLASSES: dict[str, str] = {
     "no_helmet": "Helmet",
     "no_hardhat": "Helmet",
+    "head": "Helmet",
     "no_safety_shoes": "Safety shoes",
     "no_shoes": "Safety shoes",
     "no_vest": "Safety jacket",
@@ -150,7 +151,13 @@ class PPEDetector:
             demo_allowed = self.allow_demo_detector
 
             if active_model is not None:
-                results = active_model.predict(frame, conf=conf_thresh, agnostic_nms=True, verbose=False)
+                results = active_model.predict(
+                    frame,
+                    imgsz=960,
+                    conf=conf_thresh,
+                    agnostic_nms=True,
+                    verbose=False,
+                )
                 result = results[0]
                 detections: list[dict[str, Any]] = []
                 names = result.names
@@ -169,7 +176,35 @@ class PPEDetector:
                             "violation": violation,
                             "bbox": xyxy,
                         })
-                annotated = annotate_detections(frame, detections, mode_label="YOLO MODEL")
+
+                # Fallback: if a person is detected with no overlapping helmet on their head region,
+                # flag them as NO HELMET (uses strong person 92% recall + helmet 95% precision).
+                if not required_set or "Helmet" in required_set:
+                    helmets = [d["bbox"] for d in detections if d["class"] in ("helmet", "hardhat")]
+                    existing_viols = [d["bbox"] for d in detections if d.get("violation") == "Helmet"]
+                    for d in list(detections):
+                        if d["class"] != "person":
+                            continue
+                        px1, py1, px2, py2 = d["bbox"]
+                        ph = max(1, py2 - py1)
+                        head_zone = [px1, py1, px2, py1 + int(ph * 0.45)]
+                        def _overlaps(a: list[int], b: list[int]) -> bool:
+                            return not (a[2] < b[0] or a[0] > b[2] or a[3] < b[1] or a[1] > b[3])
+                        has_helmet = any(_overlaps(head_zone, h) for h in helmets)
+                        has_viol = any(_overlaps(head_zone, v) for v in existing_viols)
+                        if not has_helmet and not has_viol:
+                            head_box = [px1, py1, px2, py1 + int(ph * 0.32)]
+                            detections.append({
+                                "class": "no_helmet",
+                                "confidence": d["confidence"],
+                                "violation": "Helmet",
+                                "bbox": head_box,
+                            })
+                            existing_viols.append(head_box)
+
+                # Draw boxes ONLY for people who are not wearing a helmet (violations only)
+                violation_boxes = [d for d in detections if d.get("violation")]
+                annotated = annotate_detections(frame, violation_boxes, mode_label="YOLO MODEL (NO HELMET ONLY)")
                 return annotated, detections, None, "YOLO_MODEL"
 
         if demo_allowed:
