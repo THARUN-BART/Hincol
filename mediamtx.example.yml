@@ -1,0 +1,17 @@
+# Phase 6: Example MediaMTX configuration for RTSP -> WebRTC / HLS relay
+# Download MediaMTX and run: mediamtx mediamtx.yml
+# Replace RTSP_USER/PASS/IP with your local NVR values (never commit real secrets).
+
+rtspAddress: :8554
+hlsAddress: :8888
+webrtcAddress: :8889
+
+paths:
+  cam01:
+    source: rtsp://RTSP_USER:RTSP_PASS@192.168.1.101:554/1/1
+    sourceProtocol: tcp
+    sourceOnDemand: yes
+  cam02:
+    source: rtsp://RTSP_USER:RTSP_PASS@192.168.1.101:554/2/1
+    sourceProtocol: tcp
+    sourceOnDemand: yes

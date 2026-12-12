@@ -26,6 +26,8 @@ os.environ.setdefault("OPENCV_FFMPEG_LOGLEVEL", "-8")
 from backend import database
 from backend.demo import parse_demo_scene, render_demo_frame, sleep_frame_interval
 from backend.detector import ALL_PPE_TYPES, PPEDetector, summarize_detections
+from backend.inference_scheduler import InferenceScheduler
+from backend.tracker import ViolationTracker
 
 _RTSP_CREDS_RE = re.compile(r"^([a-zA-Z]+://)([^:/\s]+):([^\s]+)@([^/\s]+)(/.*)?$")
 
@@ -85,6 +87,14 @@ class CameraManager:
         self._worker_stops: dict[str, threading.Event] = {}
         self._worker_threads: dict[str, threading.Thread] = {}
         self._last_alert: dict[str, float] = defaultdict(float)
+        self._confirm_hits = max(1, int(os.getenv("CONFIRM_HITS", "3")))
+        self._trackers: dict[str, ViolationTracker] = {}
+        self._latest_detections: dict[str, list[dict[str, Any]]] = {}
+        self._scheduler = InferenceScheduler(
+            detector=detector,
+            on_result=self._on_inference_result,
+            target_fps_per_cam=float(os.getenv("TARGET_INFERENCE_FPS", "5.0")),
+        )
 
         self.load_config()
 
@@ -118,6 +128,7 @@ class CameraManager:
         self.config_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
     def start_enabled(self) -> None:
+        self._scheduler.start()
         with self._lock:
             enabled_cams = [cam for cam in self.cameras if cam.get("enabled")]
             for i, cam in enumerate(enabled_cams):
@@ -130,6 +141,26 @@ class CameraManager:
             cam_ids = list(self._worker_stops.keys())
         for cid in cam_ids:
             self._stop_worker(cid)
+        self._scheduler.stop()
+
+    def _on_inference_result(
+        self,
+        cam: dict[str, Any],
+        annotated: Any,
+        detections: list[dict[str, Any]],
+        mode: str,
+        inf_ms: float,
+    ) -> None:
+        cam_id = cam["id"]
+        with self._lock:
+            self._latest_detections[cam_id] = detections
+        self._record_violations(cam, annotated, detections, mode)
+
+    def get_metrics(self) -> dict[str, Any]:
+        return {
+            "scheduler": self._scheduler.metrics(),
+            "cameras": dict(self.camera_metrics),
+        }
 
     def _get_cond(self, cam_id: str) -> threading.Condition:
         with self._lock:
@@ -389,26 +420,28 @@ class CameraManager:
     ) -> None:
         cam_id = cam["id"]
         now = time.time()
-        for det in detections:
-            violation = det.get("violation")
-            if not violation:
-                continue
-            key = f"{cam_id}:{violation}"
-            if now - self._last_alert[key] > self.cooldown_seconds:
-                self.evidence_dir.mkdir(parents=True, exist_ok=True)
-                filename = f"{cam_id}_{int(now * 1000)}.jpg"
-                evidence_path = str(self.evidence_dir / filename)
-                cv2.imwrite(evidence_path, annotated_frame)
-                database.add_event(
-                    camera_id=cam_id,
-                    camera_name=cam["name"],
-                    violation=violation,
-                    confidence=det.get("confidence", 0.0),
-                    evidence_path=evidence_path,
-                    detection_mode=mode,
-                    bbox=det.get("bbox"),
-                )
-                self._last_alert[key] = now
+        with self._lock:
+            tracker = self._trackers.get(cam_id)
+            if tracker is None:
+                tracker = ViolationTracker(confirm_hits=self._confirm_hits)
+                self._trackers[cam_id] = tracker
+        confirmed = tracker.update(detections, cooldown_seconds=self.cooldown_seconds)
+        for det in confirmed:
+            violation = det["violation"]
+            track_id = det.get("track_id")
+            self.evidence_dir.mkdir(parents=True, exist_ok=True)
+            filename = f"{cam_id}_T{track_id}_{int(now * 1000)}.jpg"
+            evidence_path = str(self.evidence_dir / filename)
+            cv2.imwrite(evidence_path, annotated_frame)
+            database.add_event(
+                camera_id=cam_id,
+                camera_name=cam["name"],
+                violation=violation,
+                confidence=det.get("confidence", 0.0),
+                evidence_path=evidence_path,
+                detection_mode=mode,
+                bbox=det.get("bbox"),
+            )
 
     def _camera_worker(self, cam: dict[str, Any], stop_ev: threading.Event) -> None:
         cam_id = cam["id"]
@@ -518,22 +551,20 @@ class CameraManager:
             frame_count += 1
             fps_frames += 1
 
-            run_inference = (frame_count % self.frame_skip == 0) or (demo_scene is not None and frame_count == 1)
             mode = self.detector.mode
             try:
-                if run_inference and self.detector.mode != "UNCONFIGURED":
-                    annotated, detections, _, mode = self.detector.predict(
-                        frame,
-                        demo_detections=demo_dets,
-                        required_ppe=cam.get("required_ppe"),
-                    )
-                    last_detections = detections
-                    self._record_violations(cam, annotated, detections, mode)
-                    frame = annotated
-                elif demo_scene is not None and last_detections and self.detector.mode != "UNCONFIGURED":
-                    # Keep boxes crisp between inference ticks on demo streams
-                    from backend.demo import annotate_detections
-                    frame = annotate_detections(frame, demo_dets or last_detections, mode_label="DEMO SIMULATION")
+                if self.detector.mode != "UNCONFIGURED":
+                    self._scheduler.submit_frame(cam, frame, demo_detections=demo_dets)
+                    last_detections = self._latest_detections.get(cam_id, last_detections)
+                    if last_detections:
+                        from backend.demo import annotate_detections
+                        draw_dets = (
+                            [d for d in last_detections if d.get("violation")]
+                            if mode == "YOLO_MODEL"
+                            else (demo_dets or last_detections)
+                        )
+                        label = "YOLO MODEL (VIOLATIONS ONLY)" if mode == "YOLO_MODEL" else "DEMO SIMULATION"
+                        frame = annotate_detections(frame, draw_dets, mode_label=label)
                 elif self.detector.mode == "UNCONFIGURED":
                     cv2.putText(
                         frame,

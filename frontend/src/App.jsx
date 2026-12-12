@@ -35,7 +35,6 @@ export default function App() {
   // Grid vs Single camera view state
   const [gridCols, setGridCols] = useState(1) // Default to single camera view; supports 1, 2, 4, 8
   const [selectedCamId, setSelectedCamId] = useState(null)
-  const [singleStreamOnly, setSingleStreamOnly] = useState(true)
   const [streamKey, setStreamKey] = useState(0)
   const [signalInfo, setSignalInfo] = useState(null)
 
@@ -106,30 +105,10 @@ export default function App() {
     await refreshAll()
   }
 
-  async function openSingleCamera(camId) {
-    const prevId = selectedCamId
+  function openSingleCamera(camId) {
     setSelectedCamId(camId)
     setGridCols(1)
     setSignalInfo(null)
-    if (singleStreamOnly && prevId && prevId !== camId) {
-      const prevCam = cameras.find((c) => c.id === prevId)
-      if (prevCam && prevCam.enabled) {
-        await fetch(`/api/cameras/${prevId}/toggle`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: false }),
-        })
-      }
-    }
-    const target = cameras.find((c) => c.id === camId)
-    if (target && !target.enabled) {
-      await fetch(`/api/cameras/${camId}/toggle`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: true }),
-      })
-    }
-    await refreshAll()
   }
 
   function stepCamera(delta) {
@@ -349,15 +328,6 @@ export default function App() {
               </div>
 
               <div className="row">
-                {gridCols === 1 && (
-                  <button
-                    className={`btn ${singleStreamOnly ? 'primary' : ''}`}
-                    onClick={() => setSingleStreamOnly((v) => !v)}
-                    title="Automatically stop previous camera when switching so only 1 stream runs"
-                  >
-                    {singleStreamOnly ? '1-Stream Mode: ON' : '1-Stream Mode: OFF'}
-                  </button>
-                )}
                 <button className="btn" onClick={() => setStreamKey((k) => k + 1)}>
                   <RefreshCw size={14} /> Reconnect
                 </button>
@@ -505,9 +475,9 @@ export default function App() {
                   Mode: <strong>{inspectResult.mode}</strong> | Detections:{' '}
                   <strong>{inspectResult.detections?.length ?? 0}</strong>
                 </p>
-                {inspectResult.annotated_image_b64 && (
+                {inspectResult.image_base64 && (
                   <img
-                    src={`data:image/jpeg;base64,${inspectResult.annotated_image_b64}`}
+                    src={`data:image/jpeg;base64,${inspectResult.image_base64}`}
                     alt="Annotated detection"
                     style={{ maxWidth: '100%', borderRadius: 8 }}
                   />

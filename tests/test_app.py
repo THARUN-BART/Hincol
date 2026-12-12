@@ -78,9 +78,10 @@ class TestHincolPPEApp(unittest.TestCase):
         cls._tmpdir.cleanup()
 
     def test_01_home_and_health(self) -> None:
-        resp = self.app_main.home(_fake_request("/"))
+        resp = self.app_main.home()
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("HINCOL AI", resp.body.decode("utf-8"))
+        body_text = Path(resp.path).read_text(encoding="utf-8") if hasattr(resp, "path") else resp.body.decode("utf-8")
+        self.assertIn("HINCOL AI", body_text)
 
         health = self.app_main.health()
         self.assertEqual(health["status"], "ok")

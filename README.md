@@ -19,24 +19,32 @@ A full-stack FastAPI + OpenCV + Ultralytics YOLOv8 web application for monitorin
 ## 2. Project Structure
 ```text
 hincol_ai_ppe/
-├── app/
+├── backend/
 │   ├── main.py              # FastAPI app, REST API & MJPEG streaming
 │   ├── camera_manager.py    # Thread-safe camera config & worker manager
 │   ├── detector.py          # YOLOv8 PPE detector + demo fallback
 │   ├── demo.py              # Synthetic industrial scenes & OpenCV preview
-│   ├── database.py          # SQLite persistence, migrations & analytics
-│   ├── templates/index.html # Multi-view safety operations dashboard
-│   └── static/              # Offline CSS & vanilla JS frontend
+│   └── database.py          # SQLite persistence, migrations & analytics
+├── frontend/                # React + Vite frontend (managed with Bun)
+│   ├── src/App.jsx          # Multi-view safety operations dashboard
+│   ├── src/index.css        # Dashboard styles
+│   └── dist/                # Production build served by FastAPI
 ├── scripts/
 │   ├── generate_demo_media.py  # Generates data/samples/*.jpg and *.mp4
 │   └── train_ppe_model.py      # Trains & exports YOLOv8 weights
-├── models/
+├── model/
+│   ├── ppe_best.pt          # Trained YOLOv8s weights
+│   ├── test_model.py        # Single-image CLI test script
+│   ├── live_camera_ai.py    # Standalone OpenCV live viewer
+│   ├── finetune_ppe_colab.ipynb
 │   └── ppe_dataset.example.yaml
 ├── tests/
-│   └── test_app.py          # Unit + live HTTP API integration tests
+│   └── test_app.py          # Unit + handler integration tests
 ├── .vscode/                 # Launch & task configs for VS Code
-├── cameras.json             # Active camera inventory
+├── cameras.json             # Active camera inventory (gitignored)
+├── cameras.example.json     # Synthetic demo camera template
 ├── requirements.txt
+├── docker-compose.yml
 └── Dockerfile
 ```
 
@@ -46,7 +54,7 @@ hincol_ai_ppe/
 ```powershell
 .venv\Scripts\Activate.ps1
 python scripts/generate_demo_media.py
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 ### Option B: Fresh Setup
@@ -56,7 +64,7 @@ py -3.11 -m venv .venv
 pip install -r requirements.txt
 Copy-Item .env.example .env
 python scripts/generate_demo_media.py
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Open **`http://127.0.0.1:8000`** in your browser.
@@ -70,10 +78,10 @@ In VS Code, you can also press **F5** using `.vscode/launch.json` (`HINCOL AI: R
 ## 5. Switching to Real Cameras & Custom YOLOv8 Model
 1. **Add RTSP Cameras**: Click **+ Add Camera** in the **Live Cameras** tab (or edit `cameras.json`).
 2. **Train or Place Your Model**:
-   - Place trained weights at `models/ppe_best.pt`, or train on your labeled dataset:
+   - Place trained weights at `model/ppe_best.pt`, or train on your labeled dataset:
      ```powershell
-     .venv\Scripts\python.exe scripts/train_ppe_model.py --data models/ppe_dataset.yaml --epochs 50
+     .venv\Scripts\python.exe scripts/train_ppe_model.py --data model/ppe_dataset.yaml --epochs 50
      ```
-   - Click **Reload models/ppe_best.pt** in **Model & Settings** (or restart the server).
+   - Click **Reload** (or restart the server).
 3. **Production Scaling Notes**:
    - For 50+ cameras, deploy behind HTTPS with authentication, move SQLite to PostgreSQL, and run dedicated GPU inference workers rather than one capture/inference thread per camera on a single laptop.

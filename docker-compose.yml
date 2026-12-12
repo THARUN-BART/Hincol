@@ -14,7 +14,7 @@ services:
       PORT: "8000"
     volumes:
       - ./data:/app/data
-      - ./models:/app/models
+      - ./model:/app/model
       - ./cameras.json:/app/cameras.json
     healthcheck:
       test:

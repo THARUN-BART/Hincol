@@ -61,6 +61,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+API_KEY = os.getenv("API_KEY", "").strip()
+
+
+@app.middleware("http")
+async def optional_api_key_auth(request: Request, call_next):
+    """Enforce X-API-Key (or ?api_key=) on /api/* when API_KEY is configured in .env."""
+    if API_KEY and request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        provided = request.headers.get("X-API-Key") or request.query_params.get("api_key")
+        if provided != API_KEY:
+            return Response(content='{"detail":"Invalid or missing API key"}', status_code=401, media_type="application/json")
+    return await call_next(request)
 FRONTEND_DIST = Path("frontend/dist")
 if (FRONTEND_DIST / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="assets")
@@ -109,6 +121,11 @@ def home():
     return HTMLResponse(
         "<h3>Frontend not built yet.</h3><p>Run <code>cd frontend; bun run dev</code> or <code>bun run build</code>.</p>"
     )
+
+
+@app.get("/api/metrics")
+def metrics():
+    return camera_manager.get_metrics()
 
 
 @app.get("/api/health")

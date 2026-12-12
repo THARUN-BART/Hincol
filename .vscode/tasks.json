@@ -5,7 +5,7 @@
       "label": "Start HINCOL AI Server",
       "type": "shell",
       "command": "${workspaceFolder}\\.venv\\Scripts\\uvicorn.exe",
-      "args": ["app.main:app", "--host", "127.0.0.1", "--port", "8000", "--reload"],
+      "args": ["backend.main:app", "--host", "127.0.0.1", "--port", "8000", "--reload"],
       "problemMatcher": []
     },
     {

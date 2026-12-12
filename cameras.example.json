@@ -1,18 +1,20 @@
 {
   "cameras": [
     {
-      "id": "CAM-01",
-      "name": "Main Gate",
+      "id": "DEMO-01",
+      "name": "Main Gate (Demo Feed)",
       "location": "Entry Zone",
-      "source": "0",
-      "enabled": false
+      "source": "demo://gate",
+      "enabled": true,
+      "required_ppe": ["Helmet", "Safety jacket", "Safety shoes"]
     },
     {
-      "id": "CAM-02",
-      "name": "Production Line 1",
+      "id": "DEMO-02",
+      "name": "Production Yard (Demo Feed)",
       "location": "Production",
-      "source": "rtsp://username:password@192.168.1.101:554/stream1",
-      "enabled": false
+      "source": "demo://yard",
+      "enabled": false,
+      "required_ppe": ["Helmet", "Safety jacket", "Goggles", "Safety shoes"]
     }
   ]
 }

@@ -177,34 +177,34 @@ class PPEDetector:
                             "bbox": xyxy,
                         })
 
-                # Fallback: if a person is detected with no overlapping helmet on their head region,
-                # flag them as NO HELMET (uses strong person 92% recall + helmet 95% precision).
-                if not required_set or "Helmet" in required_set:
-                    helmets = [d["bbox"] for d in detections if d["class"] in ("helmet", "hardhat")]
-                    existing_viols = [d["bbox"] for d in detections if d.get("violation") == "Helmet"]
-                    for d in list(detections):
-                        if d["class"] != "person":
-                            continue
+                # 3-state helmet association: COMPLIANT / VIOLATION / UNKNOWN
+                # Do NOT assume missing helmet detection == violation (occlusion/angle/distance cause false positives).
+                def _overlaps(a: list[int], b: list[int]) -> bool:
+                    return not (a[2] < b[0] or a[0] > b[2] or a[3] < b[1] or a[1] > b[3])
+
+                helmets = [d["bbox"] for d in detections if d["class"] in ("helmet", "hardhat")]
+                explicit_viols = [d["bbox"] for d in detections if d.get("violation") == "Helmet"]
+                for d in detections:
+                    if d["class"] in ("helmet", "hardhat"):
+                        d["helmet_state"] = "COMPLIANT"
+                    elif d.get("violation") == "Helmet":
+                        d["helmet_state"] = "VIOLATION"
+                    elif d["class"] == "person":
                         px1, py1, px2, py2 = d["bbox"]
                         ph = max(1, py2 - py1)
                         head_zone = [px1, py1, px2, py1 + int(ph * 0.45)]
-                        def _overlaps(a: list[int], b: list[int]) -> bool:
-                            return not (a[2] < b[0] or a[0] > b[2] or a[3] < b[1] or a[1] > b[3])
-                        has_helmet = any(_overlaps(head_zone, h) for h in helmets)
-                        has_viol = any(_overlaps(head_zone, v) for v in existing_viols)
-                        if not has_helmet and not has_viol:
-                            head_box = [px1, py1, px2, py1 + int(ph * 0.32)]
-                            detections.append({
-                                "class": "no_helmet",
-                                "confidence": d["confidence"],
-                                "violation": "Helmet",
-                                "bbox": head_box,
-                            })
-                            existing_viols.append(head_box)
+                        if any(_overlaps(head_zone, h) for h in helmets):
+                            d["helmet_state"] = "COMPLIANT"
+                        elif any(_overlaps(head_zone, v) for v in explicit_viols):
+                            d["helmet_state"] = "VIOLATION"
+                        else:
+                            d["helmet_state"] = "UNKNOWN"
+                    else:
+                        d["helmet_state"] = "COMPLIANT"
 
-                # Draw boxes ONLY for people who are not wearing a helmet (violations only)
+                # Draw boxes ONLY for confirmed explicit VIOLATION detections (no false alerts from UNKNOWN)
                 violation_boxes = [d for d in detections if d.get("violation")]
-                annotated = annotate_detections(frame, violation_boxes, mode_label="YOLO MODEL (NO HELMET ONLY)")
+                annotated = annotate_detections(frame, violation_boxes, mode_label="YOLO MODEL (VIOLATIONS ONLY)")
                 return annotated, detections, None, "YOLO_MODEL"
 
         if demo_allowed:
