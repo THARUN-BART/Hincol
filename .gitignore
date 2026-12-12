@@ -1,0 +1,45 @@
+# Python & virtual environment
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & local configuration with credentials
+.env
+.env.*
+!.env.example
+cameras.json
+
+# SQLite database (including WAL/SHM journal files)
+data/hincol.db
+data/hincol.db-wal
+data/hincol.db-shm
+*.db
+*.sqlite
+*.sqlite3
+
+# Runtime evidence, generated demo media, and datasets
+data/evidence/
+data/samples/
+data/ppe_dataset/
+datasets/
+models/ppe_dataset.yaml
+
+# Ultralytics YOLO outputs, local cache/settings, and model weights
+runs/
+Ultralytics/
+*.pt
+!models/ppe_best.pt
+*.onnx
+*.engine
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

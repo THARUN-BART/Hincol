@@ -1,0 +1,6 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+ultralytics==8.3.107
+opencv-python==4.11.0.86
+python-multipart==0.0.20
+python-dotenv==1.1.0
