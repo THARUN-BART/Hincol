@@ -15,18 +15,17 @@ from typing import Annotated, Any
 import cv2
 import numpy as np
 from dotenv import load_dotenv
+load_dotenv()
+
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from app import database
+from backend import database
 from backend.camera_manager import CameraManager
 from backend.detector import ALL_PPE_TYPES, PPEDetector, summarize_detections
-
-load_dotenv()
 
 APP_START_TIME = time.monotonic()
 detector = PPEDetector()
@@ -53,8 +52,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
-templates = Jinja2Templates(directory="frontend")
+FRONTEND_DIST = Path("frontend/dist")
+if (FRONTEND_DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="assets")
 
 
 class CameraCreate(BaseModel):
@@ -93,15 +93,12 @@ class SettingsUpdate(BaseModel):
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request):
-    return templates.TemplateResponse(
-        request,
-        "index.html",
-        {
-            "model_ready": detector.ready,
-            "detector_mode": detector.mode,
-            "ppe_types": list(ALL_PPE_TYPES),
-        },
+def home():
+    index_file = FRONTEND_DIST / "index.html"
+    if index_file.exists():
+        return FileResponse(index_file)
+    return HTMLResponse(
+        "<h3>Frontend not built yet.</h3><p>Run <code>cd frontend; bun run dev</code> or <code>bun run build</code>.</p>"
     )
 
 

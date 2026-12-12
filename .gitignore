@@ -28,13 +28,13 @@ data/evidence/
 data/samples/
 data/ppe_dataset/
 datasets/
-models/ppe_dataset.yaml
+model/ppe_dataset.yaml
 
 # Ultralytics YOLO outputs, local cache/settings, and model weights
 runs/
 Ultralytics/
 *.pt
-!models/ppe_best.pt
+!model/ppe_best.pt
 *.onnx
 *.engine
 
@@ -43,3 +43,7 @@ Ultralytics/
 Thumbs.db
 *.log
 *.tmp
+node_modules/
+frontend/node_modules/
+frontend/dist/
+*.zip

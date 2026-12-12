@@ -58,8 +58,8 @@ class TestHincolPPEApp(unittest.TestCase):
         os.environ["FRAME_SKIP"] = "2"
         os.environ["ALERT_COOLDOWN_SECONDS"] = "5"
 
-        from app import database
-        from app import main as app_main
+        from backend import database
+        from backend import main as app_main
 
         cls.database = database
         cls.app_main = app_main

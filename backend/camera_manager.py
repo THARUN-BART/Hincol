@@ -19,7 +19,7 @@ import numpy as np
 _rtsp_transport = os.getenv("RTSP_TRANSPORT", "udp").strip().lower() or "udp"
 os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = f"rtsp_transport;{_rtsp_transport}|stimeout;10000000"
 
-from app import database
+from backend import database
 from backend.demo import parse_demo_scene, render_demo_frame, sleep_frame_interval
 from backend.detector import ALL_PPE_TYPES, PPEDetector, summarize_detections
 

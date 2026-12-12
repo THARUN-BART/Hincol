@@ -150,7 +150,7 @@ class PPEDetector:
             demo_allowed = self.allow_demo_detector
 
             if active_model is not None:
-                results = active_model.predict(frame, conf=conf_thresh, verbose=False)
+                results = active_model.predict(frame, conf=conf_thresh, agnostic_nms=True, verbose=False)
                 result = results[0]
                 detections: list[dict[str, Any]] = []
                 names = result.names

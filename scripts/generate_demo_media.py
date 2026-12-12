@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.demo import render_demo_frame  # noqa: E402
+from backend.demo import render_demo_frame  # noqa: E402
 
 
 def generate_samples(out_dir: Path | None = None) -> list[Path]:
